@@ -4,7 +4,6 @@ import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import '../providers/project_provider.dart';
 import '../../core/utils/location_service.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart' as gmaps;
 
 class MappingScreen extends StatefulWidget {
   const MappingScreen({super.key});
@@ -53,12 +52,9 @@ class _MappingScreenState extends State<MappingScreen> {
     if (!_isTracking) {
       setState(() => _isTracking = true);
       _locationService.startTracking((latLng, accuracy) {
-        // Convert from gmaps.LatLng (used in ProjectProvider) to latlong2.LatLng
-        final point = LatLng(latLng.latitude, latLng.longitude);
-        
         if (accuracy <= 15.0) {
           provider.addTrackingPoint(latLng);
-          _mapController.move(point, _mapController.camera.zoom);
+          _mapController.move(latLng, _mapController.camera.zoom);
         }
       });
     } else {
@@ -91,10 +87,7 @@ class _MappingScreenState extends State<MappingScreen> {
         children: [
           Consumer<ProjectProvider>(
             builder: (context, provider, child) {
-              // Convert gmaps coordinates to latlong2 for rendering
-              final points = provider.currentTrackingPoints
-                  .map((e) => LatLng(e.latitude, e.longitude))
-                  .toList();
+              final points = provider.currentTrackingPoints;
 
               return FlutterMap(
                 mapController: _mapController,
