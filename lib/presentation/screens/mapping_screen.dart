@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:provider/provider.dart';
 import '../providers/project_provider.dart';
 import '../../core/utils/location_service.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart' as gmaps;
 
 class MappingScreen extends StatefulWidget {
   const MappingScreen({super.key});
@@ -12,14 +14,26 @@ class MappingScreen extends StatefulWidget {
 }
 
 class _MappingScreenState extends State<MappingScreen> {
-  GoogleMapController? _mapController;
+  final MapController _mapController = MapController();
   final LocationService _locationService = LocationService();
   bool _isTracking = false;
+  LatLng _currentCenter = const LatLng(0, 0);
 
   @override
   void initState() {
     super.initState();
     _checkPermissions();
+    _setInitialLocation();
+  }
+
+  Future<void> _setInitialLocation() async {
+    final pos = await _locationService.getCurrentLocation();
+    if (pos != null && mounted) {
+      setState(() {
+        _currentCenter = LatLng(pos.latitude, pos.longitude);
+      });
+      _mapController.move(_currentCenter, 18);
+    }
   }
 
   Future<void> _checkPermissions() async {
@@ -39,9 +53,12 @@ class _MappingScreenState extends State<MappingScreen> {
     if (!_isTracking) {
       setState(() => _isTracking = true);
       _locationService.startTracking((latLng, accuracy) {
-        if (accuracy <= 15.0) { // Slightly lenient during live view
+        // Convert from gmaps.LatLng (used in ProjectProvider) to latlong2.LatLng
+        final point = LatLng(latLng.latitude, latLng.longitude);
+        
+        if (accuracy <= 15.0) {
           provider.addTrackingPoint(latLng);
-          _mapController?.animateCamera(CameraUpdate.newLatLng(latLng));
+          _mapController.move(point, _mapController.camera.zoom);
         }
       });
     } else {
@@ -74,23 +91,50 @@ class _MappingScreenState extends State<MappingScreen> {
         children: [
           Consumer<ProjectProvider>(
             builder: (context, provider, child) {
-              return GoogleMap(
-                initialCameraPosition: const CameraPosition(
-                  target: LatLng(0, 0),
-                  zoom: 2,
+              // Convert gmaps coordinates to latlong2 for rendering
+              final points = provider.currentTrackingPoints
+                  .map((e) => LatLng(e.latitude, e.longitude))
+                  .toList();
+
+              return FlutterMap(
+                mapController: _mapController,
+                options: MapOptions(
+                  initialCenter: _currentCenter,
+                  initialZoom: 18,
                 ),
-                mapType: MapType.satellite,
-                myLocationEnabled: true,
-                myLocationButtonEnabled: true,
-                polylines: {
-                  Polyline(
-                    polylineId: const PolylineId('trail'),
-                    points: provider.currentTrackingPoints,
-                    color: Colors.red,
-                    width: 4,
+                children: [
+                  TileLayer(
+                    urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    userAgentPackageName: 'com.globe.app',
                   ),
-                },
-                onMapCreated: (controller) => _mapController = controller,
+                  PolylineLayer(
+                    polylines: [
+                      Polyline(
+                        points: points,
+                        color: Colors.red,
+                        strokeWidth: 4,
+                      ),
+                    ],
+                  ),
+                  MarkerLayer(
+                    markers: points.isNotEmpty
+                        ? [
+                            Marker(
+                              point: points.last,
+                              width: 20,
+                              height: 20,
+                              child: Container(
+                                decoration: const BoxDecoration(
+                                  color: Colors.blue,
+                                  shape: BoxShape.circle,
+                                  border: Border.fromBorderSide(BorderSide(color: Colors.white, width: 2)),
+                                ),
+                              ),
+                            ),
+                          ]
+                        : [],
+                  ),
+                ],
               );
             },
           ),
@@ -105,7 +149,7 @@ class _MappingScreenState extends State<MappingScreen> {
                     if (provider.currentTrackingPoints.isEmpty) return const SizedBox.shrink();
                     return Container(
                       padding: const EdgeInsets.all(12),
-                      margin: const EdgeInsets.bottom(16),
+                      margin: const EdgeInsets.only(bottom: 16),
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(12),

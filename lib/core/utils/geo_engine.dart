@@ -1,5 +1,5 @@
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:turf_dart/turf_dart.dart' as turf;
+import 'package:turf/turf.dart' as turf;
 
 class GeoEngine {
   static double calculateAreaInAcres(List<LatLng> points) {
@@ -11,14 +11,14 @@ class GeoEngine {
       closedPoints.add(closedPoints.first);
     }
 
-    final polygonCoords = closedPoints.map((p) => turf.Position.named(lng: p.longitude, lat: p.latitude)).toList();
+    final polygonCoords = closedPoints.map((p) => turf.Position(p.longitude, p.latitude)).toList();
     final polygon = turf.Polygon(coordinates: [polygonCoords]);
 
     // area returns square meters
     final areaSqMeters = turf.area(polygon);
     
     // 1 square meter = 0.000247105 acres
-    return areaSqMeters * 0.000247105;
+    return (areaSqMeters ?? 0.0) * 0.000247105;
   }
 
   static double calculatePerimeterInMeters(List<LatLng> points) {
@@ -26,15 +26,15 @@ class GeoEngine {
 
     double totalDistance = 0.0;
     for (int i = 0; i < points.length - 1; i++) {
-      final p1 = turf.Position.named(lng: points[i].longitude, lat: points[i].latitude);
-      final p2 = turf.Position.named(lng: points[i+1].longitude, lat: points[i+1].latitude);
-      totalDistance += turf.distance(turf.Point(coordinates: p1), turf.Point(coordinates: p2), turf.Unit.meters);
+      final p1 = turf.Point(coordinates: turf.Position(points[i].longitude, points[i].latitude));
+      final p2 = turf.Point(coordinates: turf.Position(points[i+1].longitude, points[i+1].latitude));
+      totalDistance += turf.distance(p1, p2, turf.Unit.meters);
     }
 
     // Add distance back to start to close perimeter
-    final last = turf.Position.named(lng: points.last.longitude, lat: points.last.latitude);
-    final first = turf.Position.named(lng: points.first.longitude, lat: points.first.latitude);
-    totalDistance += turf.distance(turf.Point(coordinates: last), turf.Point(coordinates: first), turf.Unit.meters);
+    final last = turf.Point(coordinates: turf.Position(points.last.longitude, points.last.latitude));
+    final first = turf.Point(coordinates: turf.Position(points.first.longitude, points.first.latitude));
+    totalDistance += turf.distance(last, first, turf.Unit.meters);
 
     return totalDistance;
   }

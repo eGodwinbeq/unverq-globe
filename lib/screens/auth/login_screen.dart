@@ -142,8 +142,9 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: const Text('SIGN IN'),
                         ),
                         const SizedBox(height: 24),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
                               "Don't have an account?",

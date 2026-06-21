@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 import '../../domain/models/project.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -38,6 +39,11 @@ ${project.coordinates.map((c) => '${c.longitude},${c.latitude},0').join('\n')}
 
   @override
   Widget build(BuildContext context) {
+    // Convert project coordinates to latlong2.LatLng
+    final points = project.coordinates
+        .map((e) => LatLng(e.latitude, e.longitude))
+        .toList();
+
     return Scaffold(
       appBar: AppBar(
         title: Text(project.name),
@@ -52,21 +58,29 @@ ${project.coordinates.map((c) => '${c.longitude},${c.latitude},0').join('\n')}
         children: [
           Expanded(
             flex: 3,
-            child: GoogleMap(
-              initialCameraPosition: CameraPosition(
-                target: project.coordinates.first,
-                zoom: 16,
+            child: FlutterMap(
+              options: MapOptions(
+                initialCenter: points.isNotEmpty ? points.first : const LatLng(0, 0),
+                initialZoom: 16,
               ),
-              mapType: MapType.satellite,
-              polygons: {
-                Polygon(
-                  polygonId: const PolygonId('boundary'),
-                  points: project.coordinates,
-                  fillColor: Colors.green.withOpacity(0.3),
-                  strokeColor: Colors.green,
-                  strokeWidth: 2,
+              children: [
+                TileLayer(
+                  urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                  userAgentPackageName: 'com.globe.app',
                 ),
-              },
+                if (points.isNotEmpty)
+                  PolygonLayer(
+                    polygons: [
+                      Polygon(
+                        points: points,
+                        color: Colors.green.withOpacity(0.3),
+                        borderStrokeWidth: 2,
+                        borderColor: Colors.green,
+                        isFilled: true,
+                      ),
+                    ],
+                  ),
+              ],
             ),
           ),
           Expanded(
