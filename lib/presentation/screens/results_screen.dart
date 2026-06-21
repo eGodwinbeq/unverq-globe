@@ -71,12 +71,11 @@ ${project.coordinates.map((c) => '${c.longitude},${c.latitude},0').join('\n')}
                 if (points.isNotEmpty)
                   PolygonLayer(
                     polygons: [
-                      Polygon(
+                      Polygon<Object>(
                         points: points,
-                        color: Colors.green.withOpacity(0.3),
+                        color: Colors.green.withValues(alpha: 0.3),
                         borderStrokeWidth: 2,
                         borderColor: Colors.green,
-                        isFilled: true,
                       ),
                     ],
                   ),

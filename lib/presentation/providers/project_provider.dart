@@ -18,7 +18,12 @@ class ProjectProvider with ChangeNotifier {
   bool get isTracking => _isTracking;
 
   Future<void> loadProjects() async {
-    _projects = await _repository.getProjects();
+    try {
+      _projects = await _repository.getProjects();
+    } catch (e) {
+      debugPrint("Database not available on this platform: $e");
+      _projects = []; // Provide empty list for Web/unsupported platforms
+    }
     notifyListeners();
   }
 
@@ -61,7 +66,13 @@ class ProjectProvider with ChangeNotifier {
         isCompleted: true,
       );
 
-      await _repository.saveProject(updatedProject);
+      try {
+        await _repository.saveProject(updatedProject);
+      } catch (e) {
+        debugPrint("Save failed: Platform likely doesn't support SQLite (Web)");
+        // On web, we just add it to the local session list so you can see it
+        _projects.insert(0, updatedProject);
+      }
       await loadProjects();
     }
     

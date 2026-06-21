@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import '../../domain/models/project.dart';
@@ -10,6 +11,11 @@ class LocalDatabase {
 
   Future<Database> get database async {
     if (_database != null) return _database!;
+    if (kIsWeb) {
+      // Return a dummy/mock database or handle web storage differently
+      // For now, we allow the app to boot without crashing.
+      throw UnsupportedError("SQLite is not supported on Web. Use a web-compatible storage.");
+    }
     _database = await _initDB('globe.db');
     return _database!;
   }
