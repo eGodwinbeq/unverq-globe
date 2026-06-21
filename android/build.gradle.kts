@@ -5,6 +5,19 @@ allprojects {
     }
 }
 
+subprojects {
+    afterEvaluate {
+        project.extensions.findByName("android")?.let { androidExt ->
+            try {
+                val compileOptions = androidExt.javaClass.getMethod("getCompileOptions").invoke(androidExt)
+                val javaVersion17 = JavaVersion.VERSION_17
+                compileOptions.javaClass.getMethod("setSourceCompatibility", JavaVersion::class.java).invoke(compileOptions, javaVersion17)
+                compileOptions.javaClass.getMethod("setTargetCompatibility", JavaVersion::class.java).invoke(compileOptions, javaVersion17)
+            } catch (_: Exception) {}
+        }
+    }
+}
+
 val newBuildDir: Directory =
     rootProject.layout.buildDirectory
         .dir("../../build")

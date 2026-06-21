@@ -87,7 +87,8 @@ class _MappingScreenState extends State<MappingScreen> {
         children: [
           Consumer<ProjectProvider>(
             builder: (context, provider, child) {
-              final points = provider.currentTrackingPoints;
+              // Create a snapshot of points to avoid modification during build
+              final points = List<LatLng>.from(provider.currentTrackingPoints);
 
               return FlutterMap(
                 mapController: _mapController,
@@ -100,33 +101,33 @@ class _MappingScreenState extends State<MappingScreen> {
                     urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                     userAgentPackageName: 'com.globe.app',
                   ),
-                  PolylineLayer(
-                    polylines: [
-                      Polyline(
-                        points: points,
-                        color: Colors.red,
-                        strokeWidth: 4,
-                      ),
-                    ],
-                  ),
-                  MarkerLayer(
-                    markers: points.isNotEmpty
-                        ? [
-                            Marker(
-                              point: points.last,
-                              width: 20,
-                              height: 20,
-                              child: Container(
-                                decoration: const BoxDecoration(
-                                  color: Colors.blue,
-                                  shape: BoxShape.circle,
-                                  border: Border.fromBorderSide(BorderSide(color: Colors.white, width: 2)),
-                                ),
-                              ),
+                  if (points.length >= 2)
+                    PolylineLayer(
+                      polylines: [
+                        Polyline(
+                          points: points,
+                          color: Colors.red,
+                          strokeWidth: 4,
+                        ),
+                      ],
+                    ),
+                  if (points.isNotEmpty)
+                    MarkerLayer(
+                      markers: [
+                        Marker(
+                          point: points.last,
+                          width: 20,
+                          height: 20,
+                          child: Container(
+                            decoration: const BoxDecoration(
+                              color: Colors.blue,
+                              shape: BoxShape.circle,
+                              border: Border.fromBorderSide(BorderSide(color: Colors.white, width: 2)),
                             ),
-                          ]
-                        : [],
-                  ),
+                          ),
+                        ),
+                      ],
+                    ),
                 ],
               );
             },
@@ -146,7 +147,7 @@ class _MappingScreenState extends State<MappingScreen> {
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(12),
-                        boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 10)],
+                        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 10)],
                       ),
                       child: Text(
                         'Points Captured: ${provider.currentTrackingPoints.length}',
