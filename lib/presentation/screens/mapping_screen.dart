@@ -16,22 +16,47 @@ class _MappingScreenState extends State<MappingScreen> {
   final MapController _mapController = MapController();
   final LocationService _locationService = LocationService();
   bool _isTracking = false;
-  LatLng _currentCenter = const LatLng(0, 0);
+  LatLng? _liveLocation;
+  LatLng _mapCenter = const LatLng(0, 0);
 
   @override
   void initState() {
     super.initState();
     _checkPermissions();
     _setInitialLocation();
+    _startLivePositionUpdates();
+  }
+
+  void _startLivePositionUpdates() {
+    _locationService.startTracking((latLng, accuracy) {
+      if (mounted) {
+        setState(() {
+          _liveLocation = latLng;
+        });
+        
+        if (_isTracking) {
+          final provider = context.read<ProjectProvider>();
+          debugPrint("Tracking update: accuracy=$accuracy");
+          // Only add point to the project if accuracy is decent (under 30m)
+          if (accuracy <= 30.0) {
+            provider.addTrackingPoint(latLng);
+          }
+          // Always follow the user while tracking
+          _mapController.move(latLng, _mapController.camera.zoom);
+        }
+      }
+    });
   }
 
   Future<void> _setInitialLocation() async {
     final pos = await _locationService.getCurrentLocation();
     if (pos != null && mounted) {
+      final initialPoint = LatLng(pos.latitude, pos.longitude);
       setState(() {
-        _currentCenter = LatLng(pos.latitude, pos.longitude);
+        _liveLocation = initialPoint;
+        _mapCenter = initialPoint;
       });
-      _mapController.move(_currentCenter, 18);
+      _mapController.move(initialPoint, 18);
     }
   }
 
@@ -40,7 +65,10 @@ class _MappingScreenState extends State<MappingScreen> {
     if (!hasPermission) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Location permission denied.')),
+          const SnackBar(
+            content: Text('Location permission denied or services disabled. Please enable them in settings.'),
+            duration: Duration(seconds: 5),
+          ),
         );
         Navigator.pop(context);
       }
@@ -48,24 +76,17 @@ class _MappingScreenState extends State<MappingScreen> {
   }
 
   void _toggleTracking() {
-    final provider = context.read<ProjectProvider>();
     if (!_isTracking) {
       setState(() => _isTracking = true);
-      _locationService.startTracking((latLng, accuracy) {
-        // Reduced strictness for testing, change back to 15.0 if needed
-        if (accuracy <= 30.0) {
-          provider.addTrackingPoint(latLng);
-          _mapController.move(latLng, _mapController.camera.zoom);
-        }
-      });
+      // Tracking logic is already handled in _startLivePositionUpdates via _isTracking flag
     } else {
       _stopTracking();
     }
   }
 
   void _stopTracking() {
-    _locationService.stopTracking();
     setState(() => _isTracking = false);
+    // Don't stop the underlying service yet, just save
     context.read<ProjectProvider>().stopAndSaveProject().then((_) {
       if (mounted) Navigator.pop(context);
     });
@@ -88,14 +109,15 @@ class _MappingScreenState extends State<MappingScreen> {
         children: [
           Consumer<ProjectProvider>(
             builder: (context, provider, child) {
-              // Create a snapshot of points to avoid modification during build
               final points = List<LatLng>.from(provider.currentTrackingPoints);
 
               return FlutterMap(
                 mapController: _mapController,
                 options: MapOptions(
-                  initialCenter: _currentCenter,
+                  initialCenter: _mapCenter,
                   initialZoom: 18,
+                  minZoom: 3,
+                  maxZoom: 20,
                 ),
                 children: [
                   TileLayer(
@@ -112,23 +134,30 @@ class _MappingScreenState extends State<MappingScreen> {
                         ),
                       ],
                     ),
-                  if (points.isNotEmpty)
-                    MarkerLayer(
-                      markers: [
+                  MarkerLayer(
+                    markers: [
+                      if (_liveLocation != null)
                         Marker(
-                          point: points.last,
-                          width: 20,
-                          height: 20,
+                          point: _liveLocation!,
+                          width: 25,
+                          height: 25,
                           child: Container(
-                            decoration: const BoxDecoration(
-                              color: Colors.blue,
+                            decoration: BoxDecoration(
+                              color: Colors.blue.withValues(alpha: 0.8),
                               shape: BoxShape.circle,
-                              border: Border.fromBorderSide(BorderSide(color: Colors.white, width: 2)),
+                              border: Border.all(color: Colors.white, width: 3),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.2),
+                                  blurRadius: 4,
+                                  spreadRadius: 1,
+                                )
+                              ],
                             ),
                           ),
                         ),
-                      ],
-                    ),
+                    ],
+                  ),
                 ],
               );
             },
