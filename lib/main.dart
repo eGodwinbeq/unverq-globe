@@ -1,8 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'screens/auth/login_screen.dart';
+import 'presentation/providers/project_provider.dart';
 
 void main() {
-  runApp(const GlobeApp());
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => ProjectProvider()),
+      ],
+      child: const GlobeApp(),
+    ),
+  );
 }
 
 class GlobeApp extends StatelessWidget {
