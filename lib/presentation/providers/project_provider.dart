@@ -43,6 +43,7 @@ class ProjectProvider with ChangeNotifier {
 
   void addTrackingPoint(LatLng point) {
     if (_isTracking) {
+      debugPrint("Adding point: ${point.latitude}, ${point.longitude}");
       _currentTrackingPoints.add(point);
       notifyListeners();
     }
@@ -55,26 +56,34 @@ class ProjectProvider with ChangeNotifier {
     
     // Auto-close logic and calculations
     List<LatLng> finalizedCoords = List.from(_currentTrackingPoints);
-    if (finalizedCoords.isNotEmpty) {
-      double area = GeoEngine.calculateAreaInAcres(finalizedCoords);
-      double perimeter = GeoEngine.calculatePerimeterInMeters(finalizedCoords);
+    
+    // FIX: If tracking stopped with 0 or 1 points, we should still allow saving the project name
+    // Or at least ensure we don't just drop the data if the user wants to save.
+    // For a survey app, we usually need at least 1 point to show on map.
+    
+    double area = 0.0;
+    double perimeter = 0.0;
 
-      final updatedProject = _activeProject!.copyWith(
-        coordinates: finalizedCoords,
-        areaAcres: area,
-        perimeterMeters: perimeter,
-        isCompleted: true,
-      );
-
-      try {
-        await _repository.saveProject(updatedProject);
-      } catch (e) {
-        debugPrint("Save failed: Platform likely doesn't support SQLite (Web)");
-        // On web, we just add it to the local session list so you can see it
-        _projects.insert(0, updatedProject);
-      }
-      await loadProjects();
+    if (finalizedCoords.length >= 2) {
+      area = GeoEngine.calculateAreaInAcres(finalizedCoords);
+      perimeter = GeoEngine.calculatePerimeterInMeters(finalizedCoords);
     }
+
+    final updatedProject = _activeProject!.copyWith(
+      coordinates: finalizedCoords,
+      areaAcres: area,
+      perimeterMeters: perimeter,
+      isCompleted: true,
+    );
+
+    try {
+      await _repository.saveProject(updatedProject);
+    } catch (e) {
+      debugPrint("Save failed: $e");
+      // On web/failure, we just add it to the local session list
+      _projects.insert(0, updatedProject);
+    }
+    await loadProjects();
     
     _activeProject = null;
     _currentTrackingPoints = [];

@@ -52,7 +52,8 @@ class _MappingScreenState extends State<MappingScreen> {
     if (!_isTracking) {
       setState(() => _isTracking = true);
       _locationService.startTracking((latLng, accuracy) {
-        if (accuracy <= 15.0) {
+        // Reduced strictness for testing, change back to 15.0 if needed
+        if (accuracy <= 30.0) {
           provider.addTrackingPoint(latLng);
           _mapController.move(latLng, _mapController.camera.zoom);
         }
